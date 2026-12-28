@@ -32,6 +32,13 @@ TD_dotm(formula, ...)
     single seasonal period in observations.}
 }
 \details{
+When seasonal adjustment is applied with \code{s_type = "stl"}, each
+adjusted series needs at least \eqn{2m+1} observations for period \eqn{m}.
+
+For exactly constant responses without regressors, the analytical fit
+in \code{\link{dotm}} gives a point mass at the observed value for each
+forecast horizon.
+
 \strong{Choosing a model.} The four specifications differ in how they
 estimate the trend and the Theta parameter.
 \tabular{lll}{

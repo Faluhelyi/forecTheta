@@ -1,8 +1,17 @@
-Version 3.2.2 (18 Dec 2026)
+Version 3.3.0 (28 Dec 2026)
 
-  * Switch from multiplicative to additive seasonal adjustment for
-    non-positive working data or non-finite seasonal factors or factors
-    below 0.01. Check each bootstrap history independently.
+  Computational improvements
+
+  * Move the shared Theta state recursion for estimation, forecasting
+    and simulation to C. Keep the public interfaces and use R's random
+    number generator in the same order as in 3.2.0.
+  * Retain the R implementation in the test suite to check fitted values,
+    terminal states, simulated paths and random number generation.
+  * Source installations now require a C toolchain. A compatible binary
+    package can be installed without compiling locally.
+
+  Bootstrap aggregation and prediction intervals
+
   * Add bs_method to bagged Theta models and their tidyverts interfaces.
     On positive series, "auto" uses log resampling for multiplicative
     seasonal adjustment and "log" always uses it. "default" calls
@@ -13,21 +22,37 @@ Version 3.2.2 (18 Dec 2026)
   * Estimate the simulation standard deviation from all one-step errors
     for STM and OTM. DSTM and DOTM still start at observation three.
 
-Version 3.2.1 (17 Dec 2026)
+  Numerical robustness
 
+  * Switch from multiplicative to additive seasonal adjustment for
+    non-positive working data or non-finite seasonal factors or factors
+    below 0.01. Check each bootstrap history independently.
+  * Require more than two complete cycles when STL adjustment is
+    applied. Report the minimum number of observations for the series
+    frequency. Classical decomposition still accepts two cycles.
+  * Count a zero observation paired with a zero forecast as zero
+    symmetric absolute percentage error in errorMetric() and
+    rolling-origin evaluation. Preserve the handling of missing values.
+  * Return NA for unavailable Terasvirta and Shapiro-Wilk diagnostics
+    without interrupting otherwise feasible fits. Keep sample size
+    checks for estimation, innovation simulation and model selection.
+  * Use the analytical Theta solution for exactly constant responses
+    without regressors. Skip automatic Box-Cox selection, optimisation,
+    resampling and simulation. Forecasts and interval endpoints equal
+    the observed constant. The free coefficients are conventional.
+  * For these fits, return NA for the Gaussian log likelihood and
+    information criteria. auto.theta() reports "constant" without
+    ranking candidates. The tidyverts interfaces use point masses.
+
+  Documentation and examples
+
+  * Refresh the package overview, installation guide and DESCRIPTION.
   * Rename forecast-workflow to getting-started and illustrate automatic
     selection, Box-Cox transformation and bagged mean and median forecasts.
   * Add forecast-integration with residual diagnostics, comparisons with
     ETS and ARIMA, graphical forecasts and rolling-origin evaluation.
   * Show selection by key with TD_auto_theta() in the tidyverts vignette
     and link all three guides from the README.
-  * Move the shared Theta state recursion for estimation, forecasting
-    and simulation to C. Keep the public interfaces and use R's random
-    number generator in the same order as in 3.2.0.
-  * Retain the R implementation in the test suite to check fitted values,
-    terminal states, simulated paths and random number generation.
-  * Source installations now require a C toolchain. A compatible binary
-    package can be installed without compiling locally.
 
 Version 3.2.0 (17 Dec 2026)
 

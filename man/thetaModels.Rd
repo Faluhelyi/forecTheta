@@ -108,6 +108,11 @@ With \code{s_test = "unit_root"}, a KPSS rejection of level stationarity
 at 5\% triggers differencing for the test only. Frequencies below three
 skip adjustment. At higher frequencies the automatic tests skip series
 shorter than two cycles and forcing adjustment then raises an error.
+If adjustment is applied, classical decomposition accepts two complete
+cycles. With \code{s_type = "stl"}, a series of frequency \eqn{m} needs
+at least \eqn{2m+1} observations (25 monthly or 9 quarterly). With only
+two cycles, consider \code{s_type = "additive"} or, if appropriate,
+\code{s_test = FALSE}. The model never substitutes another method for STL.
 On borderline series compare forecasts with and without adjustment.
 
 Point forecasts are back-transformed without bias correction. On a log scale,
@@ -120,6 +125,29 @@ forecasts on the same validation data. Large values of \eqn{\theta}
 can give similar forecasts because \eqn{1-1/\theta} approaches one.
 
 For details of each model see Fiorucci et al, 2016.
+
+\strong{Short series.} Unavailable diagnostic tests return \code{NA}.
+The Terasvirta test requires at least six observations and four distinct
+lagged values for its cubic regression. Shapiro-Wilk uses up to the last
+4999 errors starting at observation
+three and requires at least three errors that are not all equal.
+Dynamic models require at least three observations for a
+point forecast and four for simulation unless the series is constant.
+
+\strong{Constant series.} With estimation enabled and no regressors,
+exactly equal finite observations give a constant forecast. On the
+fitting scale, a constant \eqn{c} gives zero errors when the initial
+level equals \eqn{c/\theta}. We use \eqn{\theta=2}, \eqn{\alpha=0.5}
+and \eqn{c/2} as the initial level. Free parameters are not identified.
+STheta reports the initial level of the second line as \eqn{c}.
+Automatic Box-Cox selection and seasonal adjustment are skipped. An
+explicit power applies on the fitting scale. The forecast variance is
+zero and both interval limits equal the observed constant. This convention
+does not rule out future changes in the series.
+
+Bounds must admit the conventional solution. With \code{estimation = FALSE},
+the supplied parameters are used instead. For a constant response with
+\code{xreg}, supply fixed coefficients, including the regression effects.
 If you are looking for the methods presented in the arXiv paper (Fiorucci et al, 2015), see \code{\link[forecTheta]{otm.arxiv}} function.
 
 This version allows bagging to be used in conjunction with these models, see \code{\link[forecTheta]{bagged_dotm}},
@@ -132,11 +160,13 @@ This version allows bagging to be used in conjunction with these models, see \co
 	\item{$method}{The name of the model/method}
 	\item{$y }{The original time series.}
   \item{$s_test, $s_type}{Seasonal test setting and decomposition type.}
+  \item{$constant}{Present and \code{TRUE} for the analytical constant fit.}
   \item{$opt.method}{Optimisation method.}
   \item{$convergence}{Status from \code{\link[stats]{optim}} (0 on success,
     \code{NA} if estimation is disabled). STheta omits these diagnostics.}
   \item{$counts}{Function and gradient evaluation counts.}
-  \item{$message}{Optimiser message, if available, or \code{NULL}.}
+  \item{$message}{Optimiser message, a note about the constant solution,
+    or \code{NULL}.}
   \item{$par}{Model coefficients, including fixed theta for STM and DSTM
     and any regression coefficients. STheta reports its two smoothing parameters.}
 	\item{$weights }{The estimated weights values.}
@@ -176,6 +206,9 @@ This version allows bagging to be used in conjunction with these models, see \co
 }
 
 \examples{
+flat <- dotm(ts(rep(10, 24), frequency = 12), h = 2, level = 95)
+cbind(flat$mean, flat$lower, flat$upper)
+
 
 # For a worked example of all S3 methods, run example("thetaMethods").
 

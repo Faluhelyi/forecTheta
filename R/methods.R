@@ -17,7 +17,10 @@ forecast.thetaModel <- function(object, h=length(object$mean), level=object$leve
   series <- function(z) ts(z,start=start(object$mean),frequency=frequency(object$y))
   out <- list(method=object$method,model=object,x=object$y,
               fitted=object$fitted,residuals=object$residuals,level=level)
-  if (is.null(xreg) && h<=length(object$mean) && all(level %in% object$level)) {
+  if (isTRUE(object$constant)) {
+    if (!is.null(xreg)) stop("Model fitted without xreg.")
+    out <- theta_constant_forecast(out, object$y, h, level, moments=FALSE)
+  } else if (is.null(xreg) && h<=length(object$mean) && all(level %in% object$level)) {
     out$mean <- series(as.numeric(object$mean)[seq_len(h)])
     if (length(level)) {
       k <- match(level,object$level)
@@ -64,6 +67,8 @@ simulate.thetaModel <- function(object, nsim=length(object$mean), seed=NULL,
 }
 
 logLik.thetaModel <- function(object, ...) {
+  if (isTRUE(object$constant))
+    return(structure(NA_real_, df=NA_integer_, nobs=length(object$y), class="logLik"))
   if (length(object$states)!=1L || is.null(object$likelihood))
     stop("No single conditional likelihood for this fit.")
   info <- object$likelihood
@@ -85,10 +90,35 @@ augment.thetaModel <- function(x, ...) {
 
 theta_lambda <- function(y, lambda) {
   if (!identical(lambda, "auto")) return(lambda)
+  if (theta_is_constant(y)) return(NULL)
   power <- BoxCox.lambda(y, lower=0, upper=1)
   if (power < 0.01) 0 else power
 }
 
 initial_level <- function(y, lambda) {
   as.numeric(BoxCox(y[1], lambda))/2
+}
+
+# Exact equality on the original scale preserves even very small changes.
+theta_is_constant <- function(y) {
+  length(y) > 0L && all(is.finite(y)) && all(y == y[1L])
+}
+
+theta_constant_forecast <- function(out, y, h, level, moments=TRUE) {
+  value <- as.numeric(y[1L])
+  series <- function(z) ts(z, start=end(y)+c(0,1), frequency=frequency(y))
+  out$mean <- series(rep(value, h))
+  if (moments) {
+    out$median <- out$mean
+    out$variance <- series(numeric(h))
+  }
+  if (length(level)) {
+    out$level <- level
+    bounds <- function(prefix) {
+      series(matrix(value, h, length(level), dimnames=list(NULL, paste(prefix, level))))
+    }
+    out$lower <- bounds("Lo")
+    out$upper <- bounds("Hi")
+  }
+  out
 }

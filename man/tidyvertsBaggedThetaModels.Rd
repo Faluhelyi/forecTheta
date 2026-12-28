@@ -28,6 +28,10 @@ TD_bagged_dotm(formula, ...)
     its bootstrap fits. Estimates below 0.01 are set to zero.}
 }
 \details{
+For an exactly constant key with estimation enabled, one history suffices.
+The predictive distribution is a point mass. The requested number of
+histories is retained and the convergence rate is undefined.
+
 With \eqn{B} histories, component 1 uses the observed series and the
 remaining components use block bootstrap histories. The models are fitted
 once. Each call to \code{forecast()} simulates new futures from the stored

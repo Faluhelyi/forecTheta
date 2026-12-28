@@ -45,11 +45,16 @@ differ from \code{logLik()}, \code{AIC()} and \code{BIC()} of the returned fit.
 Only converged candidates with finite scores for the requested criterion
 are eligible. Ties favour the first candidate. If none qualify, selection
 stops with an error.
+
+For an exactly constant response without regressors, the analytical
+solution in \code{\link{dotm}} applies. The function skips selection,
+returns \code{selected = "constant"} and retains all candidates with
+missing scores. No candidate is marked as the winner.
 }
 \value{
 The selected \code{thetaModel}, with the usual forecasts and diagnostics
 described in \code{\link{dotm}}, plus the following components.
-\item{selected}{Lowercase name of the winning model.}
+\item{selected}{Lowercase name of the winning model or \code{"constant"}.}
 \item{ic}{Criterion used for selection.}
 \item{approximate}{Whether the candidate set mixed both families.}
 \item{selection}{One row per candidate with model name, effective sample

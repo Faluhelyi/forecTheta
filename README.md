@@ -9,10 +9,10 @@ and returns both mean and median forecasts.
 
 ## Installation
 
-The examples below target **forecTheta 3.2.0 and 3.2.1**. Both require
-R 4.1.0 or later and forecast 9.0.1 or later. Version 3.2.1 moves the
-Theta state updates to C for fitting, forecasting and simulation. The
-public R functions are the same in both versions.
+The examples below use **forecTheta 3.3.0**, the development version for
+the `rjournal-2026-84` branch. It requires R 4.1.0 or later and forecast
+9.0.1 or later. In this version, fitting, forecasting and simulation
+use a common state update routine written in C.
 
 Choose **one** installation method. If forecTheta is already loaded,
 restart R before switching versions.
@@ -24,13 +24,13 @@ install.packages("forecTheta")
 ```
 
 Check the [version on CRAN](https://cran.r-project.org/package=forecTheta)
-before running the examples. Releases earlier than 3.2.0 lack automatic
-selection. When a compatible binary is available, R can install it without
-a local compiler.
+before running the examples. If the release predates 3.3.0, use the
+development branch below for the new bootstrap options. When a compatible
+binary is available, R can install it without a local compiler.
 
-### Windows binary for 3.2.1
+### Windows binary for 3.3.0
 
-If you have a prebuilt `forecTheta_3.2.1.zip` for your R version and
+If you have a prebuilt `forecTheta_3.3.0.zip` for your R version and
 architecture, select it with the file chooser. Leave the ZIP compressed.
 This runs the compiled code without requiring Rtools. A GitHub **Download ZIP**
 archive contains source files and cannot be installed this way.
@@ -58,7 +58,8 @@ remotes::install_github(
 
 Version 3.2.0 needs no compiler for forecTheta itself. Some dependencies
 contain compiled code and may need build tools if installed from source.
-Version 3.2.1 uses the R recursion only in its tests.
+Version 3.2.0 predates the `bs_method` option and the changes to simulation
+and seasonal adjustment in 3.3.0.
 
 ### Development branch from source
 
@@ -67,7 +68,7 @@ install.packages("remotes")
 remotes::install_github("jafiorucci/forecTheta", ref = "rjournal-2026-84")
 ```
 
-This installs the current tip of the branch. Building 3.2.1 from source
+This installs the current tip of the branch. Building 3.3.0 from source
 requires a C compiler and build tools. Use [Rtools](https://cran.r-project.org/bin/windows/Rtools/)
 matching your R version on Windows, [Xcode Command Line Tools](https://mac.r-project.org/tools/)
 on macOS, or a C compiler, Make and R development headers on Linux.
@@ -134,16 +135,27 @@ mean and median of the pooled predictive distribution.
 
 ```r
 set.seed(42)
-bag <- bagged_dotm(AirPassengers, h = 12, num_bootstrap = 100,
+bag <- bagged_dotm(AirPassengers, h = 12, num_bootstrap = 100, bs_method = "auto",
                    lambda = "auto", level = c(80, 95))
 cbind(mean = bag$mean, median = bag$median)
 table(bag$bootstrap$convergence)
 ```
 
-`lambda = "auto"` estimates one Box-Cox power on the original training
-series and shares it across all histories. Use `lambda = NULL` (the default)
-to leave the scale unchanged. Set a seed before simulation or bagging to
-reproduce the random draws.
+Use `bs_method` to choose how to generate bootstrap histories in the
+bagged models and their tidyverts counterparts.
+
+- `"auto"` (the default) resamples on the log scale when the original
+  series is strictly positive and its fit uses multiplicative seasonal adjustment.
+- `"log"` resamples on the log scale for any strictly positive series.
+- `"default"` passes the series directly to `forecast::bld.mbb.bootstrap()`.
+  Both other options also use this procedure if any observation is zero or negative.
+
+Log resampling returns each history to the original scale before fitting.
+Separately, `lambda = "auto"` estimates one Box-Cox power on the observed
+series for all fits. Use `lambda = NULL` to fit without a power transformation.
+Each fit has its own states and parameters. All use the innovation standard
+deviation from the observed series for simulation. Set a seed to reproduce
+the random draws.
 
 ## Tidyverts
 
@@ -176,7 +188,7 @@ For individual models, use `point_forecast = list(.median = median)` in
 | [Using forecTheta with the forecast package](vignettes/forecast-integration.Rmd) | Check residuals, compare Theta with ETS and ARIMA, plot forecasts and evaluate accuracy by horizon with `tsCV()`. |
 | [Theta models with tidyverts](vignettes/tidyverts.Rmd) | Select a model per key, recover medians after transformation and supply future regressors. |
 
-Open the rendered guides in R after installing 3.2.1 with vignettes.
+Open the rendered guides in R after installing forecTheta with vignettes.
 For a GitHub installation, add `build_vignettes = TRUE` to the
 `remotes::install_github()` call.
 

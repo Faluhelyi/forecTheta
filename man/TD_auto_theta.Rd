@@ -20,6 +20,10 @@ TD_auto_theta(formula, ...)
     horizon in \code{forecast()} and interval levels in \code{hilo()}.}
 }
 \details{
+For a constant key without regressors, \code{glance()} reports
+\code{selected = "constant"} and missing selection scores. Forecasts
+place all probability on the observed value.
+
 Choose a subset of \code{"stm"}, \code{"otm"}, \code{"dstm"} and
 \code{"dotm"}, or use \code{models = "all"}. Mixing static and dynamic
 families triggers a warning. Selection then uses approximate scores on

@@ -45,6 +45,9 @@ three for dynamic fits and time one for static fits. It conditions on the
 preprocessing and trend and counts the innovation variance and estimated
 recursion and regression coefficients. Compare only fits using the same
 scale, conditioning and sample. It is unavailable for STheta and mixtures.
+For analytical constant fits, \code{logLik()}, \code{AIC()} and
+\code{BIC()} return \code{NA} because the innovation variance is zero.
+Both forecasting and simulation repeat the constant at every horizon.
 For bagged models coefficients, in-sample diagnostics and training accuracy
 refer to the original series component. Test accuracy uses the ensemble.}
 \value{A forecast object, accuracy matrix, named coefficients, observation count,

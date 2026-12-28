@@ -50,6 +50,18 @@ auto.theta <- function(y, h=5, level=c(80,90,95), models=c("dstm","dotm"),
   if ("estimation" %in% names(args) && !isTRUE(args$estimation))
     stop("Automatic selection requires estimation = TRUE.")
   args$lambda <- theta_lambda(y, args$lambda)
+  if (theta_is_constant(y)) {
+    # Retain a representative Theta state, without ranking unidentifiable fits.
+    out <- do.call(candidates[[models[1L]]], c(list(y=y, h=h, level=level), args))
+    out$method <- "Automatic Theta (constant series)"
+    out$selected <- "constant"
+    out$selection <- data.frame(model=models, n=NA_integer_, df=NA_integer_,
+      logLik=NA_real_, AIC=NA_real_, AICc=NA_real_, BIC=NA_real_,
+      convergence=NA_integer_, retried=FALSE, selected=FALSE)
+    out$ic <- ic
+    out$approximate <- FALSE
+    return(out)
+  }
   mixed <- length(unique(startsWith(models, "d"))) > 1L
   if (mixed)
     warning("Mixed families: approximate selection scores use observations 3 to N. ",

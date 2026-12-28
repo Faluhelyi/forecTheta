@@ -31,6 +31,8 @@
 	}
 	\item{g}{
 	The prediction error type of \code{errorMetric} function. The possible values are \code{"sAPE", "APE", "AE"} and \code{"SE"}.
+    With \code{"sAPE"}, a zero observation paired with a zero forecast
+    contributes zero to the total loss.
 	%%     ~~Describe \code{g} here~~
 	}
 	\item{n1}{

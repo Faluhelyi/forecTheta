@@ -18,6 +18,7 @@ A logical result indicating whether or not seasonal behavior was detected.
 Statistical test for seasonal behavior
 }
 \details{
+Constant series have no seasonal variation and return FALSE.
 By default, the 10\% significance seasonal Z-test, used by Assimakopoulos and Nikolopoulos (2000), is applied for frequencies of at least three with at least two cycles.
 The possibility of first checking the unit root was included because it was pointed out that this test presents many flaws for time series with this characteristic (Fiorucci et al, 2016)). In this case, the KPSS test is performed with a significance level of 5\% and in the case of a unit root, then the series is differentiated before checking for seasonal behavior.
 }

@@ -2,42 +2,34 @@
 \alias{forecTheta-package}
 \alias{forecTheta}
 \docType{package}
-\title{
-	Forecasting Time Series by Theta Models
-	%%~~ package title ~~
-}
+\title{Forecasting Time Series with Theta Models}
 \description{
-This package provides functions for forecasting univariate time series using several Theta models, originally proposed by Assimakopoulos and Nikolopoulos (2000) and later extended by Fiorucci et al. (2016). This version also includes implementations of bagging methods, based on the work of Bergmeir et al. (2016), applied to the DOTM, DSTM, OTM, and STM models.
-	%%~~ A concise (1-5 lines) description of the package ~~
+Forecast a single time series or a collection of series using the original
+Theta method of Assimakopoulos and Nikolopoulos (2000) and the state space
+models of Fiorucci et al. (2016).
 }
 \details{
-	\tabular{ll}{
-		Package: \tab forecTheta\cr
-		Type: \tab Package\cr
-		Version: \tab 3.2.1\cr
-		Date: \tab 2026-12-17\cr
-		License: \tab GPL (>=2.0) \cr
-	}
+For a time series \code{y} and horizon \code{h}, use \code{\link{stheta}(y, h)}
+for the original method. For simulation-based prediction intervals, choose
+\code{\link{stm}}, \code{\link{otm}}, \code{\link{dstm}} or \code{\link{dotm}}.
+By default, \code{\link{auto.theta}(y, h)} selects between DSTM and DOTM
+by the corrected Akaike information criterion (AICc).
 
-	%%~~ An overview of how to use the package, including the most important ~~
-	%%~~ functions ~~
-	\code{dotm(y, h)}
+Use \code{\link{bagged_dotm}(y, h)} to fit DOTM to the observed series
+and bootstrap histories. The argument \code{bs_method} controls resampling
+and \code{lambda} controls the Box-Cox transformation used for fitting.
+The combined simulations provide a mean, a median and prediction intervals
+at each horizon.
 
-	Use \code{\link{auto.theta}(y, h)} to select between DSTM and DOTM by AICc.
+Use \code{forecast::forecast()} to change the forecast horizon and
+\code{forecast::accuracy()} to evaluate point forecasts. See
+\code{\link{errorMetric}} for individual losses and \code{\link{PI_eval}}
+for interval scores. To evaluate forecasts at successive origins, try
+\code{groe(y, forecFunction = forecast::ses, g = "sAPE", n1 = length(y) - 10)}.
 
-	See \code{\link{TD_auto_theta}}, \code{\link{TD_dotm}} and
-  \code{\link{TD_bagged_dotm}} for automatic selection, individual
-  models and bagged models on tsibbles.
-
-	\code{bagged_dotm(y, h)}
-
-	\code{stheta(y, h)}
-
-	\code{errorMetric(obs, forec, type = "sAPE", statistic = "M")}
-
-	\code{PI_eval(obs, forec, lower_bounds, upper_bounds, name = c("MSIS", "ACD"), alpha = 0.05)}
-
-	\code{groe(y, forecFunction = ses, g = "sAPE", n1 = length(y)-10)}
+For a collection of series in a tsibble, see \code{\link{TD_auto_theta}},
+\code{\link{TD_dotm}} and \code{\link{TD_bagged_dotm}} for examples with
+\code{fabletools::model()} and \code{fabletools::forecast()}.
 }
 \author{
 	Jose Augusto Fiorucci, Francisco Louzada, Igor De Oliveira Barros Faluhelyi.
@@ -46,13 +38,13 @@ This package provides functions for forecasting univariate time series using sev
 	%%~~ The author and/or maintainer of the package ~~
 }
 \references{
-  Assimakopoulos, V. and Nikolopoulos k. (2000). \emph{The theta model: a decomposition approach to forecasting}. International Journal of Forecasting 16, 4, 521--530, <doi:10.1016/S0169-2070(00)00066-2>.
+  Assimakopoulos, V. and Nikolopoulos K. (2000). \emph{The theta model: a decomposition approach to forecasting}. International Journal of Forecasting 16, 4, 521--530, <doi:10.1016/S0169-2070(00)00066-2>.
 
 	Bergmeir, C., Hyndman, R.J. and Benítez, J. M. (2016). \emph{Bagging exponential smoothing methods using STL decomposition and Box–Cox transformation}. International journal of forecasting 32 (2), 303--312, <doi:10.1016/j.ijforecast.2015.07.002>.
 
 	Fiorucci J.A., Pellegrini T.R., Louzada F., Petropoulos F., Koehler, A. (2016). \emph{Models for optimising the theta method and their relationship to state space models},	International Journal of Forecasting, 32 (4), 1151--1161, <doi:10.1016/j.ijforecast.2016.02.005>.
 
-	Fioruci J.A., Pellegrini T.R., Louzada F., Petropoulos F. (2015). \emph{The Optimised Theta Method}. arXiv preprint, arXiv:1503.03529.
+	Fiorucci J.A., Pellegrini T.R., Louzada F., Petropoulos F. (2015). \emph{The Optimised Theta Method}. arXiv preprint, arXiv:1503.03529.
 
 	Gneiting, T. and Raftery, A.E. (2007). Strictly proper scoring rules, prediction, and estimation. Journal of the American Statistical Association 102 (477), 359--378, \doi{10.1198/016214506000001437}.
 

@@ -106,6 +106,8 @@ td_distribution <- function(mu, sigma, lambda) {
 forecast.td_theta <- function(object, new_data, specials=NULL, ...) {
   h <- nrow(new_data)
   x <- td_future(object, new_data, specials)
+  if (isTRUE(object$fit$constant))
+    return(distributional::dist_degenerate(rep(as.numeric(object$fit$y[1L]), h)))
   if (length(object$fit$states) > 1L) {
     paths <- theta_bagged_paths(object$fit$states, h)
     return(distributional::dist_sample(lapply(seq_len(h), function(i) paths[i, ])))
@@ -151,7 +153,7 @@ glance.td_theta <- function(x, ...) {
   out$convergence <- f$convergence
   out$evaluations <- unname(f$counts[1])
   if (!is.null(f$selection)) {
-    winner <- f$selection[f$selection$selected, ]
+    winner <- f$selection[match(TRUE, f$selection$selected), , drop=FALSE]
     out$selected <- f$selected
     out$ic <- f$ic
     out$selection_score <- winner[[switch(f$ic, aicc="AICc", aic="AIC", bic="BIC")]]
@@ -160,10 +162,10 @@ glance.td_theta <- function(x, ...) {
   }
   if (x$bagged) {
     codes <- f$bootstrap$convergence
-    out$num_bootstrap <- length(codes)
-    out$converged <- sum(codes==0)
-    out$non_converged <- sum(codes!=0)
-    out$convergence_rate <- mean(codes==0)
+    out$num_bootstrap <- f$num_bootstrap
+    out$converged <- sum(codes==0, na.rm=TRUE)
+    out$non_converged <- sum(codes!=0, na.rm=TRUE)
+    out$convergence_rate <- if (all(is.na(codes))) NA_real_ else mean(codes==0, na.rm=TRUE)
   }
   out$AIC <- if (length(f$states)==1L) stats::AIC(f) else NA_real_
   out$BIC <- if (length(f$states)==1L) stats::BIC(f) else NA_real_
@@ -171,6 +173,11 @@ glance.td_theta <- function(x, ...) {
 }
 model_sum.td_theta <- function(x) x$fit$method
 report.td_theta <- function(object, ...) {
+  if (isTRUE(object$fit$constant)) {
+    cat(object$fit$message, "\n")
+    print(object$fit$par)
+    return(invisible(NULL))
+  }
   if (!is.null(object$fit$selection)) {
     f <- object$fit
     cat("Selected", toupper(f$selected), "by", f$ic,

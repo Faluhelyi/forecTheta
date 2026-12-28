@@ -1,10 +1,16 @@
 Package: forecTheta
 Type: Package
 Title: Forecasting Time Series by Theta Models
-Version: 3.2.2
+Version: 3.3.0
 NeedsCompilation: yes
 Maintainer: Jose Augusto Fiorucci <jafiorucci@gmail.com>
-Description: Routines for forecasting univariate time series using Theta Models.
+Description: Forecast univariate time series using the original Theta method
+    and its standard, optimised and dynamic state space formulations
+    <doi:10.1016/j.ijforecast.2016.02.005>. Select models automatically using
+    information criteria, combine forecasts by bootstrap aggregation and
+    construct prediction intervals by simulation. Supports seasonal adjustment,
+    Box-Cox transformations, external regressors and integration with the
+    'forecast' and 'fabletools' packages.
 License: GPL (>= 2)
 Encoding: UTF-8
 Depends: R (>= 4.1.0)

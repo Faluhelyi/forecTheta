@@ -35,6 +35,12 @@
 }
 }
 \details{
+For \code{type = "sAPE"}, a zero observation and a zero forecast give
+zero error. This pair counts towards both the mean and the median.
+If exactly one of the two values is zero and the other is finite and
+nonzero, the error is 200 percent. Missing pairs remain missing for
+\code{statistic = "N"} and are omitted from the mean and median.
+This convention does not apply to \code{type = "APE"}.
 	The metric sMAPE is obtained using \code{type = "sAPE"} and  \code{statistic = "M"}
 
 	The metric sMdAPE is obtained using \code{type = "sAPE"} and  \code{statistic = "Md"}
@@ -78,6 +84,10 @@
 	%%~~objects to See Also as \code{\link{help}}, ~~~
 }
 \examples{
+# Both pairs count towards the mean, including the exact zero forecast.
+errorMetric(c(0, 2), c(0, 1), type = "sAPE", statistic = "N")
+errorMetric(c(0, 2), c(0, 1), type = "sAPE") # 33.33333
+
 ##############################################################
 
 y1 = 2+ 0.15*(1:20) + rnorm(20,2)

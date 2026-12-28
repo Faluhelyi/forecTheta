@@ -19,8 +19,12 @@ errorMetric <- function(obs, forec, type="sAPE", statistic="M"){
 	if(type == "APE")
 		errors = abs( 100*(obs - forec)/obs )
 
-	if(type == "sAPE")
-		errors =  abs( 200*(obs - forec)/(abs(obs) + abs(forec)) )
+	if(type == "sAPE") {
+		den <- abs(obs) + abs(forec)
+		errors <- abs(200 * (obs - forec) / den)
+		# A zero pair is an exact forecast. Leave missing pairs unchanged.
+		errors[which(den == 0)] <- 0
+	}
 
 	if(statistic == "M")
 		return(  mean(errors, na.rm=TRUE) )

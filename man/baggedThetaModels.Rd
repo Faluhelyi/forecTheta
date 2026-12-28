@@ -65,7 +65,8 @@ bagged_stm(y, h=5, level=c(80,90,95), num_bootstrap = 100, bs_bootstrap = NULL,
     \code{\link[forecast]{bld.mbb.bootstrap}} directly.}
   \item{s_type}{Choose \code{"additive"} for stable seasonal swings,
     \code{"multiplicative"} for proportional swings in positive series,
-    or \code{"stl"} for evolving seasonality. Each history uses the
+    or \code{"stl"} for evolving seasonality. If STL is applied to any
+    history, more than two complete cycles are required. Each history uses the
     multiplicative safeguards described in \code{\link{dotm}}.}
   \item{s_test}{Apply \code{"default"} or \code{"unit_root"} to each history.
     Use \code{TRUE} to force feasible adjustment or \code{FALSE} to skip it.
@@ -107,11 +108,17 @@ its own parameters, states and seasonal factors. Each fit contributes
 mean, median and interval quantiles use the pooled paths on the original
 scale. Increasing \eqn{B} requires more fits. Compare accuracy and runtime
 with the corresponding single model before using a larger ensemble.
+
+For an exactly constant series, only the observed history is needed.
+With estimation enabled the analytical solution in \code{\link{dotm}}
+gives equal means, medians and interval limits without simulation.
+The bootstrap table contains one row, even when more histories were
+requested.
 }
 \value{
   A \code{thetaModel} object. With one history the forecast is that of
   the original component. See \code{\link{dotm}} for the common fields.
-  \item{$num_bootstrap}{Number of histories.}
+  \item{$num_bootstrap}{Requested number of histories.}
   \item{$bootstrap}{One row per component with an original-series flag,
     parameters, Box-Cox power, convergence code and function evaluations.}
   \item{$variance}{Simulation variance on the original scale when paths

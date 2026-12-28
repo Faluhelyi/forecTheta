@@ -9,6 +9,7 @@
 #' Fiorucci J.A., Pellegrini T.R., Louzada F., Petropoulos F., Koehler, A. (2016). Models for optimising the theta method and their relationship to state space models, International Journal of Forecasting, 32 (4), 1151–1161, <doi:10.1016/j.ijforecast.2016.02.005>.
 #' Assimakopoulos, V. and Nikolopoulos k. (2000). The theta model: a decomposition approach to forecasting. International Journal of Forecasting 16, 4, 521–530, <doi:10.1016/S0169-2070(00)00066-2>.
 #' @details
+#' Constant series have no seasonal variation and return FALSE.
 #' By default, the 10\% significance seasonal Z-test, used by Assimakopoulos and Nikolopoulos (2000), is applied for frequencies of at least three with at least two cycles.
 #' The possibility of first checking the unit root was included because it was pointed out that this test presents many flaws for time series with this characteristic (Fiorucci et al, 2016)).
 #' In this case, the KPSS test is performed with a significance level of 5\% and in the case of a unit root, then the series is differentiated before checking for seasonal behavior.
@@ -22,6 +23,10 @@ seasonal_test = function(y, s_test = c("default","unit_root")){
 
   fq = frequency(y)
 
+  if (theta_is_constant(y)) {
+    if (!is.logical(s_test)) match.arg(s_test)
+    return(FALSE)
+  }
   if (fq >= 3 && length(y)<2*fq) {
     if (isTRUE(s_test)) stop("Seasonal decomposition requires two complete cycles.")
     return(FALSE)
@@ -77,7 +82,12 @@ bootstrap_quantiles <- function( bs_series, level ){
 
 
 theta_season <- function(y, s_type) {
-  if (s_type == "stl") mstl(y)[,3] else decompose(y, type=s_type)$seasonal
+  if (s_type != "stl") return(decompose(y, type=s_type)$seasonal)
+  if (length(y) <= 2 * frequency(y))
+    stop("STL requires more than two complete cycles (at least ",
+         2 * frequency(y) + 1, " observations). Use s_type = \"additive\" ",
+         "or s_test = FALSE if appropriate.", call.=FALSE)
+  mstl(y)[,3]
 }
 
 # Check divisors on the fitting scale, independently for each history.
@@ -119,6 +129,8 @@ twoTL <- function(y, h, level, s_type, s_test, par_ini, estimation, lower, upper
                   opt.method, dynamic, xreg=NULL, lambda=NULL, nSample=10000, s=NULL,
                   standard=FALSE, control=list()) {
   if (!is.ts(y)) stop("ERROR in twoTL function: y must be an object of time series class.")
+  if (!is.numeric(y) || NCOL(y)!=1L || any(!is.finite(y)))
+    stop("Supply a finite univariate time series.")
   theta_horizon(h)
   level <- theta_levels(level)
   if (!opt.method %in% c("Nelder-Mead", "L-BFGS-B", "SANN"))
@@ -129,11 +141,19 @@ twoTL <- function(y, h, level, s_type, s_test, par_ini, estimation, lower, upper
   original <- y
   n <- length(y)
   fq <- frequency(y)
+  constant <- estimation && theta_is_constant(y)
+  if (!constant && n < (if (dynamic) 3L else 2L))
+    stop("Insufficient observations to fit this Theta model.")
+  if (constant && !is.null(xreg))
+    stop("Cannot estimate xreg effects for a constant response. Supply fixed parameters with estimation = FALSE.")
+  if (constant && !is.null(lambda) && lambda <= 0 && y[1L] <= 0)
+    stop("Box-Cox powers at or below zero require a positive constant.")
   if (!is.null(lambda)) {
     if (lambda < 0)
       warning("Negative lambda can produce undefined forecasts and intervals. Consider lambda = 0.",
               call.=FALSE)
     y <- BoxCox(y, lambda)
+    if (any(!is.finite(y))) stop("Box-Cox transformation produced non-finite values.")
   }
   npar <- if (standard) 2L else 3L
   if (!is.null(xreg)) {
@@ -148,24 +168,31 @@ twoTL <- function(y, h, level, s_type, s_test, par_ini, estimation, lower, upper
     lower <- extend(lower, -1e100)
     upper <- extend(upper, 1e100)
   }
-  if (length(par_ini)!=length(lower) || length(lower)!=length(upper) ||
+  expected <- if (is.null(xreg)) npar else npar+ncol(xreg)
+  if (length(par_ini)!=expected || length(par_ini)!=length(lower) || length(lower)!=length(upper) ||
       any(par_ini < lower) || any(par_ini > upper)) stop("par_ini out of range")
 
   season <- NULL
-  if (fq < 3) s_type <- "None"
+  if (fq < 3 || constant) s_type <- "None"
   if (seasonal_test(y, s_test)) {
     dec <- theta_decomposition(y, s_type)
     s_type <- dec$type
     season <- dec$season
     y <- dec$adjusted
   }
-  nonlinear <- terasvirta.test(y)$p.value
+  # At lag one the cubic auxiliary regression has n-1 rows and four columns.
+  nonlinear <- NA_real_
+  if (n >= 6L && length(unique(y[-n])) >= 4L) {
+    test <- tryCatch(terasvirta.test(y), error=function(e) NULL)
+    if (!is.null(test) && is.finite(test$statistic) && is.finite(test$p.value))
+      nonlinear <- test$p.value
+  }
   # The static trend is fitted before removing the regression contribution.
-  B <- 6*(2*mean(seq_len(n)*y) - (1+n)*mean(y))/(n^2-1)
+  B <- if (constant) 0 else 6*(2*mean(seq_len(n)*y) - (1+n)*mean(y))/(n^2-1)
   A <- mean(y) - (n+1)*B/2
   response <- as.numeric(y)
   scale <- mean(abs(y))
-  scored <- if (dynamic) 3:n else seq_len(n)
+  scored <- if (dynamic) tail(seq_len(n), -2L) else seq_len(n)
   # Keep theta out of optim() for STM and DSTM, but retain the common state layout.
   full_par <- function(p) if (standard) append(p, 2, after=2L) else p
   fit <- function(par) {
@@ -188,6 +215,15 @@ twoTL <- function(y, h, level, s_type, s_test, par_ini, estimation, lower, upper
       stop("control must be a named list of optim options.")
     if (!is.null(control$fnscale) && control$fnscale <= 0)
       stop("control$fnscale must be positive for least squares.")
+  }
+  if (constant) {
+    # For a constant c on the fitting scale, ell0 = c/theta gives zero SSE.
+    par <- c(response[1L]/2, 0.5, if (!standard) 2)
+    if (any(par < lower | par > upper))
+      stop("Bounds exclude the conventional constant-series parameters.")
+    estimation <- FALSE
+  } else if (estimation) {
+    if (scale == 0) stop("No variation remains on the fitting scale.")
     opt <- if (opt.method == "L-BFGS-B")
       optim(par_ini, sse, method=opt.method, lower=lower, upper=upper, control=control)
     else optim(par_ini, sse, method=opt.method, control=control)
@@ -197,13 +233,15 @@ twoTL <- function(y, h, level, s_type, s_test, par_ini, estimation, lower, upper
   par <- full_par(par)
   fitted <- fit(par)
   errors <- y - fitted$mu
-  normality <- shapiro.test(errors[tail(3:n, 4999)])$p.value
+  e <- tail(tail(as.numeric(errors), -2L), 4999L)
+  normality <- if (constant || length(e)<3L || theta_is_constant(e)) NA_real_ else
+    shapiro.test(e)$p.value
   state <- fitted$state
-  state$sd <- sd(errors[scored])
+  state$sd <- if (constant) 0 else sd(errors[scored])
   state$beta <- par[-(1:3)]
   state["future"] <- list(if (!is.null(xreg)) xreg[-seq_len(n), , drop=FALSE])
 
-  point <- as.numeric(theta_project(state, h))
+  if (!constant) point <- as.numeric(theta_project(state, h))
   if (length(season)) {
     state$season <- as.numeric(tail(season, fq))
     state$multiply <- s_type == "multiplicative"
@@ -214,7 +252,6 @@ twoTL <- function(y, h, level, s_type, s_test, par_ini, estimation, lower, upper
     ts(theta_restore(x, factors, state$multiply, lambda),
        start=end(original)+c(0,1), frequency=fq)
   }
-  values <- theta_restore(fitted$mu, season, state$multiply, lambda)
   omega <- 1 - 1/par[3]
   terms <- c("ell0", "alpha", "theta", if (!is.null(xreg)) paste0("p", seq_len(ncol(xreg))))
   out <- list(
@@ -229,18 +266,31 @@ twoTL <- function(y, h, level, s_type, s_test, par_ini, estimation, lower, upper
   out$lambda <- lambda
   out$weights <- matrix(c(omega, 1-omega), ncol=1,
                         dimnames=list(c("omega_1","omega_2"), "Estimative"))
-  out$fitted <- ts(values, start=start(original), frequency=fq)
-  out$residuals <- ts(original-values, start=start(original), frequency=fq)
-  out$mean <- future_series(point)
-  # Preserve the name assigned by the original seasonal ts arithmetic.
-  if (length(season) && h == 1L) names(out$mean) <- "s_forec"
-  if (length(level)) out <- theta_intervals(out, level, nSample)
-  else if (is.null(lambda) || lambda >= 0) out$median <- out$mean
+  if (constant) {
+    out$constant <- TRUE
+    out$states[[1]]$constant <- as.numeric(original[1L])
+    out$likelihood <- NULL
+    colnames(out$par) <- "Convention"
+    out$fitted <- original
+    out$residuals <- original * 0
+    out <- theta_constant_forecast(out, original, h, level)
+  } else {
+    values <- theta_restore(fitted$mu, season, state$multiply, lambda)
+    out$fitted <- ts(values, start=start(original), frequency=fq)
+    out$residuals <- ts(original-values, start=start(original), frequency=fq)
+    out$mean <- future_series(point)
+    # Preserve the name assigned by the original seasonal ts arithmetic.
+    if (length(season) && h == 1L) names(out$mean) <- "s_forec"
+    if (length(level)) out <- theta_intervals(out, level, nSample)
+    else if (is.null(lambda) || lambda >= 0) out$median <- out$mean
+  }
   out$tests <- matrix(c(nonlinear, normality), ncol=1,
                       dimnames=list(c("tnn-test","shapiro-test"), "p.value"))
   # Keep diagnostics available without warning or refitting in batch jobs.
   out$counts <- if (estimation) opt$counts else c("function"=NA_integer_, gradient=NA_integer_)
-  msg <- if (estimation) opt$message
+  msg <- if (constant) {
+    "Constant series: free parameters are conventional and not identified by the data."
+  } else if (estimation) opt$message
   if (estimation && is.null(msg) && opt$convergence != 0L)
     msg <- switch(as.character(opt$convergence),
                   "1"="Optimisation limit reached. Try increasing control$maxit.",
@@ -349,6 +399,7 @@ theta_bootstrap <- function(y, B, block, bs_method=NULL, lambda=NULL,
     theta_horizon(block)
     if (block > length(y)) stop("Block size exceeds series length.")
   }
+  if (theta_is_constant(y)) return(list(y))
   use_log <- method == "log"
   if (method == "auto" && all(y > 0)) {
     if (is.null(s_test)) s_test <- "default"
@@ -382,6 +433,10 @@ theta_bagged_fit <- function(y, fn, args, h=NULL, level=NULL) {
   args$lambda <- theta_lambda(y, args$lambda)
   histories <- theta_bootstrap(y, B, args$bs_bootstrap, args$bs_method, args$lambda,
                                args$s_type, args$s_test)
+  requested <- B
+  B <- length(histories)
+  if (requested > 1L && B == 1L && is.null(level) && !is.null(h))
+    level <- c(80, 90, 95)
   args$num_bootstrap <- args$bs_bootstrap <- args$bs_method <- NULL
   standard <- identical(fn, stm) || identical(fn, dstm)
   if (is.null(args$par_ini)) {
@@ -410,7 +465,8 @@ theta_bagged_fit <- function(y, fn, args, h=NULL, level=NULL) {
   out$bootstrap <- data.frame(component=seq_len(B), original=seq_len(B)==1L,
     ell0=d[,1], alpha=d[,2], theta=d[,3], lambda=d[,4],
     convergence=as.integer(d[,5]), evaluations=as.integer(d[,6]))
-  out$num_bootstrap <- B
+  out$num_bootstrap <- requested
+  if (requested > 1L && B == 1L) out$method <- paste("Bagged", out$method)
   out$states <- states
   out$matForec.sample <- NULL
   if (standard) out$par <- out$par[c("ell0","alpha"),,drop=FALSE]
@@ -696,6 +752,12 @@ stheta <- function (y, h=5, s_type="multiplicative", s_test="default", s=NULL)
 	x=y
 
   #### seasonal test and decomposition ###
+  if (theta_is_constant(y)) {
+    out <- stm(y, h=h, level=NULL, s_test=s_test)
+    out$method <- "Standard Theta Method (STheta)"
+    out$par <- matrix(c(y[1], 0.5), dimnames=list(c("ell0^*","alpha"), "Convention"))
+    return(out)
+  }
 	run_s_decomp = seasonal_test(y, s_test)
 
 	if( fq < 3 ){
@@ -746,7 +808,7 @@ print.thetaModel <- function(x,...){
 	cat("Weights for theta lines:\n")
 	print(round(x$weights,2))
 
-	cat("\nEstimative of parameters:\n")
+	if (isTRUE(x$constant)) cat("\n", x$message, "\n") else cat("\nEstimative of parameters:\n")
 	print(round(x$par,2))
 
 	if( !is.null(x$lambda) ){
@@ -783,6 +845,7 @@ summary.thetaModel <- function(object,...){
 	out = list()
 
 	out$method = object$method
+  out$constant <- object$constant
 
 	out$s_type =  object$s_type
 
@@ -811,7 +874,7 @@ summary.thetaModel <- function(object,...){
 	out$statistics = mm
 
 	n = length(object$y)
-	out$sigma = sd(object$residuals[3:n])
+	out$sigma <- if (isTRUE(object$constant)) 0 else sd(tail(object$residuals, -2L))
 
   if (!is.null(object$likelihood)) {
     ll <- stats::logLik(object)
@@ -843,7 +906,7 @@ print.summ <- function(x,...){
 
   if (isTRUE(x$convergence != 0L))
     cat("Optimiser code", x$convergence, "-", x$message, "\n\n")
-	cat("Estimative of parameters:\n")
+	if (isTRUE(x$constant)) cat(x$message, "\n") else cat("Estimative of parameters:\n")
 	print(round(x$par,2))
 
 	if( !is.null(x$lambda) ){

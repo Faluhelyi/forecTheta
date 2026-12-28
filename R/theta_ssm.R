@@ -31,6 +31,11 @@ theta_project <- function(state, h, draws = 0L, future = NULL) {
       stop("Supply future xreg rows for the requested horizon.")
   } else if (!is.null(future)) stop("Model fitted without xreg.")
 
+  # A constant resample of a varying series can still inherit nonzero noise.
+  if (!is.null(state$constant) && state$sd == 0)
+    return(matrix(state$constant, h, max(1L, draws)))
+  if (draws && !is.finite(state$sd))
+    stop("At least two one-step errors are required to simulate innovations.")
   ans <- theta_ssm(state, h, draws)
   if (length(state$beta))
     ans <- ans + as.numeric(future[seq_len(h), , drop=FALSE] %*% state$beta)
